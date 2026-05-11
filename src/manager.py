@@ -1,4 +1,4 @@
-from src.models import Apartment, Bill, Parameters, Tenant, TenantSettlement, Transfer, ApartmentSettlement
+from src.models import Apartment, Bill, Parameters, Tenant, TenantSettlement, Transfer, ApartmentSettlement, DebtorInfo, PaymentInfo, DebtorList
 from typing import List, Tuple
 
 class Manager:
@@ -69,6 +69,86 @@ class Manager:
                 year=apartment_settlement.year,
                 total_due_pln=apartment_settlement.total_due_pln / len(tenants_in_apartment)
             )
-        for tenant in tenants_in_apartment ] 
+        for tenant in tenants_in_apartment ]
+    
+    def get_debtors_report(self, year: int, month: int) -> List[DebtorInfo]:
+        debtors = []
+        
+        for apartment_key in self.apartments:
+            apartment_settlement = self.get_settlement(apartment_key, year, month)
+            if apartment_settlement is None:
+                continue
+            
+            tenant_settlements = self.create_tenants_settlements(apartment_settlement)
+            if tenant_settlements is None or len(tenant_settlements) == 0:
+                continue
+            
+            for ts in tenant_settlements:
+                tenant_transfers = sum(t.amount_pln for t in self.transfers 
+                                      if t.tenant == ts.tenant and t.settlement_year == year and t.settlement_month == month)
+                debt = ts.total_due_pln - tenant_transfers
+                
+                if debt > 0:
+                    debtor = DebtorInfo(
+                        tenant=ts.tenant,
+                        apartment=apartment_key,
+                        debt_pln=debt
+                    )
+                    debtors.append(debtor)
+        
+        return debtors
+    
+    def get_tenant_payment_history(self, tenant_name: str) -> List[PaymentInfo]:
+        payment_history = []
+        
+        for transfer in self.transfers:
+            if transfer.tenant == tenant_name:
+                payment = PaymentInfo(
+                    amount_pln=transfer.amount_pln,
+                    date=transfer.date,
+                    settlement_year=transfer.settlement_year,
+                    settlement_month=transfer.settlement_month
+                )
+                payment_history.append(payment)
+        
+        return payment_history
+    
+    def get_debtors(self, apartment_key: str, month: int, year: int) -> List[DebtorList]:
+        debtors = []
+        
+        if apartment_key not in self.apartments:
+            return debtors
+        
+        tenants_in_apartment = [tenant for tenant in self.tenants.values() if tenant.apartment == apartment_key]
+        
+        apartment_settlement = self.get_settlement(apartment_key, year, month)
+        if apartment_settlement is None:
+            return debtors
+        
+        tenant_settlements = self.create_tenants_settlements(apartment_settlement)
+        if tenant_settlements is None or len(tenant_settlements) == 0:
+            return debtors
+        
+        for ts in tenant_settlements:
+            total_paid = sum(t.amount_pln for t in self.transfers 
+                           if t.tenant == ts.tenant and t.settlement_year == year and t.settlement_month == month)
+            debt = ts.total_due_pln - total_paid
+            
+            if debt > 0:
+                debtor_info = DebtorList(
+                    tenant=ts.tenant,
+                    total_due=ts.total_due_pln,
+                    total_paid=total_paid,
+                    debt=debt
+                )
+                debtors.append(debtor_info)
+        
+        return debtors
+    
+    def get_tax(self, year: int, month: int, tax_rate: float) -> int:
+        total_transfers = sum(t.amount_pln for t in self.transfers 
+                            if t.settlement_year == year and t.settlement_month == month)
+        tax_amount = round(total_transfers * tax_rate)
+        return tax_amount
     
     

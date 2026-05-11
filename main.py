@@ -1,5 +1,6 @@
 from src.manager import Manager
 from src.models import Parameters
+import sys
 
 
 def print_section_header(title: str):
@@ -18,6 +19,23 @@ def print_subsection_header(title: str):
 def format_currency(amount: float) -> str:
     """Format amount as currency"""
     return f"{amount:,.2f} PLN"
+
+
+def display_apartment_settlement(manager, apartment_key, year, month):
+    print(f"\nRozliczenie mieszkania: {apartment_key} za {month}/{year}")
+    
+    apartment_settlement = manager.get_settlement(apartment_key, year, month)
+    if apartment_settlement is None:
+        print("Brak rozliczenia dla tego mieszkania i okresu")
+        return
+    
+    print(f"Łączne koszty: {format_currency(apartment_settlement.total_due_pln)}")
+    
+    tenant_settlements = manager.create_tenants_settlements(apartment_settlement)
+    if tenant_settlements:
+        print("\nObciążenia lokatorów:")
+        for ts in tenant_settlements:
+            print(f"  {ts.tenant}: {format_currency(ts.total_due_pln)}")
 
 
 def display_apartments(manager):
@@ -67,7 +85,13 @@ if __name__ == '__main__':
     parameters = Parameters()
     manager = Manager(parameters)
 
-    display_apartments(manager)
-    display_tenants(manager)
+    if len(sys.argv) == 4:
+        apartment_key = sys.argv[1]
+        year = int(sys.argv[2])
+        month = int(sys.argv[3])
+        display_apartment_settlement(manager, apartment_key, year, month)
+    else:
+        display_apartments(manager)
+        display_tenants(manager)
     
     print(f"\n{'=' * 70}\n")

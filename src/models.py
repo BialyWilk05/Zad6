@@ -101,3 +101,25 @@ class TenantSettlement(BaseModel):
     total_due_pln: float
     total_transfers_pln: float = 0.0
     balance_pln: float = 0.0
+
+
+class DebtorInfo(BaseModel):
+    
+    tenant: str
+    apartment: str
+    debt_pln: float
+
+
+class PaymentInfo(BaseModel):
+    
+    amount_pln: float
+    date: str
+    settlement_year: int | None
+    settlement_month: int | None
+
+
+class DebtorList(BaseModel):
+    tenant: str
+    total_due: float
+    total_paid: float
+    debt: float
